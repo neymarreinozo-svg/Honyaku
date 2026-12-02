@@ -1,0 +1,570 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#c8102e">
+<title>Honyaku</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@600;700&family=Noto+Sans+JP:wght@400;700&display=swap">
+<style>
+/* Concepto: mesa de corrección. Página arriba con marcadores y selección de texto, líneas de trabajo debajo, glosario al final. Rojo de lápiz de editor como único acento. */
+:root {
+  --bg: #f1f2f4; --surface: #ffffff; --fg: #15171c; --muted: #5b616d; --line: #d8dbe1;
+  --accent: #c8102e; --accent-fg: #ffffff; --tone: #e4e6ea;
+  --font-ui: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-display: "Space Grotesk", "Inter", system-ui, sans-serif;
+  --font-jp: "Noto Sans JP", "Hiragino Sans", "Yu Gothic", "Meiryo", sans-serif;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #101216; --surface: #181b21; --fg: #eceef2; --muted: #9aa1ad;
+    --line: #2a2e37; --accent: #ff5a6e; --accent-fg: #1a0509; --tone: #232731; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #101216; --surface: #181b21; --fg: #eceef2; --muted: #9aa1ad;
+  --line: #2a2e37; --accent: #ff5a6e; --accent-fg: #1a0509; --tone: #232731; color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body {
+  background: var(--bg); color: var(--fg); font-family: var(--font-ui); font-size: 15px; line-height: 1.5;
+  padding-block: calc(20px + env(safe-area-inset-top, 0px)) calc(96px + env(safe-area-inset-bottom, 0px));
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+.wrap { max-width: 640px; margin: 0 auto; display: flex; flex-direction: column; gap: 28px; }
+header.top {
+  background-image: radial-gradient(var(--tone) 1.2px, transparent 1.4px); background-size: 9px 9px;
+  border-bottom: 2px solid var(--fg); padding-bottom: 14px; display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap;
+}
+h1 { font-family: var(--font-display); font-size: 2rem; letter-spacing: -0.01em; margin: 0; line-height: 1.1; }
+.jp-title { font-family: var(--font-jp); font-weight: 700; color: var(--accent); font-size: 1.1rem; }
+.sub { color: var(--muted); margin: 0; flex-basis: 100%; font-size: 0.9rem; }
+h2 { font-family: var(--font-display); font-size: 1.15rem; margin: 0; }
+section { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+button, .btn, .lnk {
+  font: inherit; font-size: 0.875rem; font-weight: 500; min-height: 40px; padding: 0 14px;
+  border: 1px solid var(--line); background: var(--surface); color: var(--fg);
+  border-radius: 6px; cursor: pointer; display: inline-flex; align-items: center; text-decoration: none;
+}
+button:focus-visible, .btn:focus-visible, .lnk:focus-visible, textarea:focus-visible, input:focus-visible, summary:focus-visible {
+  outline: 2px solid var(--accent); outline-offset: 2px;
+}
+button:disabled { opacity: .5; cursor: default; }
+button.primary, .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); }
+button.on { background: var(--fg); color: var(--bg); border-color: var(--fg); }
+button.ghost { border-color: transparent; background: transparent; color: var(--muted); min-height: 32px; padding: 0 8px; }
+input[type="file"] { display: none; }
+.zoom { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 0.8rem; }
+.zoom input { accent-color: var(--accent); width: 110px; }
+.page-box { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; overflow: auto; max-height: 62vh; min-height: 160px; -webkit-overflow-scrolling: touch; }
+.empty-page { padding: 36px 20px; text-align: center; color: var(--muted); display: flex; flex-direction: column; gap: 12px; align-items: center; }
+.empty-page strong { color: var(--fg); font-family: var(--font-display); font-size: 1.05rem; }
+.stage { position: relative; width: calc(var(--z, 1) * 100%); }
+.stage img { display: block; width: 100%; height: auto; user-select: none; -webkit-user-select: none; -webkit-user-drag: none; }
+.stage.marking { cursor: crosshair; }
+.stage.ocring { cursor: crosshair; touch-action: none; }
+.pin {
+  position: absolute; transform: translate(-50%, -50%); width: 24px; height: 24px; border-radius: 50%;
+  background: var(--accent); color: var(--accent-fg); font: 600 12px/24px var(--font-ui); text-align: center;
+  border: 2px solid var(--surface); box-shadow: 0 1px 3px rgba(0,0,0,.35); pointer-events: none;
+}
+.sel { position: absolute; border: 2px dashed var(--accent); background: color-mix(in srgb, var(--accent) 14%, transparent); pointer-events: none; }
+.hint { color: var(--muted); font-size: 0.82rem; margin: 0; }
+.lines { display: flex; flex-direction: column; gap: 14px; }
+.line { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 12px; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.line-head { display: flex; align-items: center; gap: 8px; }
+.num { font-family: var(--font-display); font-weight: 700; font-size: 1.05rem; min-width: 28px; height: 28px; display: grid; place-items: center; border: 2px solid var(--fg); border-radius: 50%; }
+.badge { font-size: 0.7rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); border: 1px solid var(--line); padding: 1px 6px; border-radius: 4px; }
+.line-head .sp { flex: 1; }
+label.cap { font-size: 0.72rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); font-weight: 600; }
+textarea, input[type="text"] { width: 100%; font: inherit; color: var(--fg); background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 9px 10px; resize: vertical; min-width: 0; }
+textarea.jp, input.jp { font-family: var(--font-jp); font-size: 1.05rem; line-height: 1.6; }
+.tools { display: flex; gap: 6px; flex-wrap: wrap; }
+.tools .lnk, .tools button { min-height: 34px; font-size: 0.8rem; padding: 0 10px; }
+.toks { display: flex; gap: 4px; flex-wrap: wrap; }
+.toks:empty { display: none; }
+.tok { min-height: 40px; padding: 2px 8px; flex-direction: column; align-items: center; justify-content: center; line-height: 1.15; font-family: var(--font-jp); }
+.tok small { font-size: 0.62rem; color: var(--muted); }
+.tok.dim { color: var(--muted); border-style: dashed; }
+.tok.act { border-color: var(--accent); }
+.dict, .draft { background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 10px; font-size: 0.9rem; display: flex; flex-direction: column; gap: 8px; }
+.dict[hidden], .draft[hidden] { display: none; }
+.dword b { font-family: var(--font-jp); font-size: 1.05rem; }
+.dword .rd { color: var(--muted); font-family: var(--font-jp); margin-left: 6px; }
+.dword ul { margin: 4px 0 0; padding-left: 18px; }
+.chips { display: flex; gap: 6px; flex-wrap: wrap; }
+.chips:empty { display: none; }
+.chip { min-height: 32px; font-size: 0.82rem; border-color: var(--accent); color: var(--accent); background: transparent; padding: 0 10px; }
+.chip .j { font-family: var(--font-jp); margin-right: 4px; }
+.glos { display: flex; flex-direction: column; gap: 8px; }
+.gitem { display: grid; grid-template-columns: 1fr 1fr auto; gap: 8px; align-items: center; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; }
+.gitem .j { font-family: var(--font-jp); font-weight: 700; overflow-wrap: anywhere; }
+.gitem .e { overflow-wrap: anywhere; }
+.gform { display: grid; grid-template-columns: 1fr 1fr auto; gap: 8px; }
+.gform input { min-height: 40px; }
+details { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 0 12px; }
+summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; font-weight: 600; font-family: var(--font-display); }
+.tbl { overflow-x: auto; padding-bottom: 12px; }
+table { border-collapse: collapse; width: 100%; font-size: 0.88rem; }
+th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-size: 0.72rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+td:first-child { font-family: var(--font-jp); font-weight: 700; white-space: nowrap; }
+.toast {
+  position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+  max-width: min(92vw, 560px); background: var(--fg); color: var(--bg); padding: 10px 16px; border-radius: 8px; font-size: 0.88rem; z-index: 20;
+}
+.toast[hidden] { display: none; }
+@media (max-width: 420px) {
+  .gform, .gitem { grid-template-columns: 1fr 1fr; }
+  .gform button, .gitem button { grid-column: 1 / -1; }
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <h1>Honyaku</h1><span class="jp-title">翻訳</span>
+    <p class="sub">Mesa de trabajo para traducir manga del japonés al español latino. Gratis y sin cuenta.</p>
+  </header>
+
+  <section aria-labelledby="h-page">
+    <h2 id="h-page">Página</h2>
+    <div class="row">
+      <label class="btn primary" for="file" id="file-btn" tabindex="0" role="button">Cargar imagen</label>
+      <input type="file" id="file" accept="image/*">
+      <button id="ocr" type="button" aria-pressed="false">Leer texto</button>
+      <button id="mark" type="button" aria-pressed="false">Marcar burbuja</button>
+      <div class="zoom"><label for="zoom">Zoom</label><input id="zoom" type="range" min="100" max="300" step="25" value="100"></div>
+    </div>
+    <div class="page-box" id="box">
+      <div class="empty-page" id="empty">
+        <strong>Carga una página para empezar</strong>
+        <span>Con “Leer texto” arrastras un rectángulo sobre una burbuja y la app lee el japonés. Con “Marcar burbuja” solo dejas un número.</span>
+      </div>
+      <div class="stage" id="stage" hidden><img id="pg" alt="Página de manga cargada"><div class="sel" id="sel" hidden></div></div>
+    </div>
+    <p class="hint">Mientras “Leer texto” está activo la imagen no se desplaza. Desactívalo para moverte por la página. La imagen no se guarda al cerrar la app; las líneas y el glosario sí.</p>
+  </section>
+
+  <section aria-labelledby="h-lines">
+    <h2 id="h-lines">Líneas</h2>
+    <p class="hint">El OCR se equivoca con letra estilizada. Corrige el japonés a mano. Toca una palabra para ver su significado.</p>
+    <div class="lines" id="lines"></div>
+    <div class="row"><button type="button" id="add" class="primary">Agregar línea</button></div>
+  </section>
+
+  <section aria-labelledby="h-glos">
+    <h2 id="h-glos">Glosario de la obra</h2>
+    <p class="hint">Si el japonés de una línea contiene un término del glosario, aparece un botón para insertar tu traducción.</p>
+    <div class="glos" id="glos"></div>
+    <form class="gform" id="gform" autocomplete="off">
+      <input type="text" id="gj" class="jp" lang="ja" placeholder="日本語" aria-label="Término en japonés">
+      <input type="text" id="ge" placeholder="Español" aria-label="Traducción al español">
+      <button type="submit">Agregar</button>
+    </form>
+  </section>
+
+  <details>
+    <summary>Honoríficos comunes</summary>
+    <div class="tbl">
+      <table>
+        <thead><tr><th>Sufijo</th><th>Uso</th></tr></thead>
+        <tbody>
+          <tr><td>〜さん</td><td>Trato cortés neutro. Se suele omitir o usar “señor/señorita”.</td></tr>
+          <tr><td>〜くん</td><td>Chicos jóvenes o trato de superior a inferior.</td></tr>
+          <tr><td>〜ちゃん</td><td>Cariño, niñas o amigos cercanos.</td></tr>
+          <tr><td>先輩</td><td>Compañero con más tiempo en la escuela o el trabajo.</td></tr>
+          <tr><td>〜様</td><td>Muy respetuoso, a veces “señor/señora” o “lord”.</td></tr>
+          <tr><td>先生</td><td>Maestro, médico o autor.</td></tr>
+        </tbody>
+      </table>
+      <p class="hint">Decide una vez si los dejas o los traduces y anótalo en el glosario para ser consistente.</p>
+    </div>
+  </details>
+
+  <section aria-labelledby="h-out">
+    <h2 id="h-out">Resultado</h2>
+    <textarea id="out" rows="6" readonly aria-label="Traducción completa"></textarea>
+    <div class="row"><button type="button" id="copy" class="primary">Copiar traducción</button></div>
+  </section>
+</div>
+<div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/kuromoji@0.1.2/build/kuromoji.js"></script>
+<script>
+(function () {
+  var KEY = "honyaku-v1";
+  var DICT_PATH = "https://cdn.jsdelivr.net/npm/kuromoji@0.1.2/dict/";
+  var S = load();
+  var objUrl = null, mode = "", busy = false;
+
+  function $(id) { return document.getElementById(id); }
+  function uid() { return Math.random().toString(36).slice(2, 9); }
+  function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+  function seed() {
+    return {
+      zoom: 100,
+      lines: [
+        { id: uid(), jp: "先輩、待ってください！", es: "", x: null, y: null, ex: true },
+        { id: uid(), jp: "また明日ね。", es: "Hasta mañana.", x: null, y: null, ex: true }
+      ],
+      glos: [{ id: uid(), jp: "先輩", es: "senpai", ex: true }]
+    };
+  }
+  function load() {
+    try { var r = localStorage.getItem(KEY); if (r) { var o = JSON.parse(r); if (o && o.lines && o.glos) return o; } } catch (e) {}
+    return seed();
+  }
+  function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
+
+  var toastTimer = null;
+  function say(msg, sticky) {
+    var t = $("toast");
+    clearTimeout(toastTimer);
+    if (!msg) { t.hidden = true; return; }
+    t.textContent = msg; t.hidden = false;
+    if (!sticky) toastTimer = setTimeout(function () { t.hidden = true; }, 4500);
+  }
+
+  /* ---------- página y modos ---------- */
+  $("file").addEventListener("change", function (e) {
+    var f = e.target.files && e.target.files[0];
+    if (!f) return;
+    if (objUrl) URL.revokeObjectURL(objUrl);
+    objUrl = URL.createObjectURL(f);
+    $("pg").src = objUrl;
+    $("stage").hidden = false; $("empty").hidden = true;
+    renderPins();
+  });
+  $("file-btn").addEventListener("keydown", function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); $("file").click(); } });
+  $("zoom").value = S.zoom || 100;
+  function applyZoom() { $("stage").style.setProperty("--z", (S.zoom || 100) / 100); }
+  $("zoom").addEventListener("input", function () { S.zoom = +this.value; applyZoom(); save(); });
+  applyZoom();
+
+  function setMode(m) {
+    mode = (mode === m) ? "" : m;
+    $("ocr").classList.toggle("on", mode === "ocr"); $("ocr").setAttribute("aria-pressed", mode === "ocr");
+    $("mark").classList.toggle("on", mode === "mark"); $("mark").setAttribute("aria-pressed", mode === "mark");
+    $("stage").classList.toggle("ocring", mode === "ocr");
+    $("stage").classList.toggle("marking", mode === "mark");
+    if (mode && $("stage").hidden) say("Primero carga una imagen.");
+    else if (mode === "ocr") say("Arrastra un rectángulo sobre el texto de una burbuja.");
+    else if (mode === "mark") say("Toca la imagen donde está la burbuja.");
+    else say("");
+  }
+  $("ocr").addEventListener("click", function () { setMode("ocr"); });
+  $("mark").addEventListener("click", function () { setMode("mark"); });
+
+  function newLine(jp, x, y) {
+    var ln = { id: uid(), jp: jp || "", es: "", x: x == null ? null : x, y: y == null ? null : y, ex: false };
+    S.lines.push(ln); save();
+    renderLines(); renderPins(); renderOut();
+    var el = $("jp-" + ln.id);
+    if (el) { el.scrollIntoView({ block: "center" }); el.focus({ preventScroll: true }); }
+    if (ln.jp) scheduleToks(ln.id, 0);
+    return ln;
+  }
+  $("stage").addEventListener("click", function (e) {
+    if (mode !== "mark") return;
+    var r = this.getBoundingClientRect();
+    newLine("", (e.clientX - r.left) / r.width * 100, (e.clientY - r.top) / r.height * 100);
+  });
+  function renderPins() {
+    var st = $("stage");
+    Array.prototype.slice.call(st.querySelectorAll(".pin")).forEach(function (p) { p.remove(); });
+    S.lines.forEach(function (l, i) {
+      if (l.x == null) return;
+      var p = document.createElement("div");
+      p.className = "pin"; p.textContent = i + 1;
+      p.style.left = l.x + "%"; p.style.top = l.y + "%";
+      st.appendChild(p);
+    });
+  }
+
+  /* ---------- selección y OCR ---------- */
+  var drag = null;
+  function pct(e) {
+    var r = $("stage").getBoundingClientRect();
+    return { x: Math.min(100, Math.max(0, (e.clientX - r.left) / r.width * 100)), y: Math.min(100, Math.max(0, (e.clientY - r.top) / r.height * 100)) };
+  }
+  function drawSel(a, b) {
+    var s = $("sel");
+    s.style.left = Math.min(a.x, b.x) + "%"; s.style.top = Math.min(a.y, b.y) + "%";
+    s.style.width = Math.abs(a.x - b.x) + "%"; s.style.height = Math.abs(a.y - b.y) + "%";
+  }
+  $("stage").addEventListener("pointerdown", function (e) {
+    if (mode !== "ocr" || busy) return;
+    e.preventDefault();
+    try { this.setPointerCapture(e.pointerId); } catch (err) {}
+    drag = pct(e); $("sel").hidden = false; drawSel(drag, drag);
+  });
+  $("stage").addEventListener("pointermove", function (e) { if (drag) drawSel(drag, pct(e)); });
+  $("stage").addEventListener("pointerup", function (e) {
+    if (!drag) return;
+    var a = drag, b = pct(e); drag = null;
+    if (Math.abs(a.x - b.x) < 1.5 || Math.abs(a.y - b.y) < 1.5) { $("sel").hidden = true; say("Selección muy pequeña. Intenta de nuevo."); return; }
+    runOcr(a, b);
+  });
+  $("stage").addEventListener("pointercancel", function () { drag = null; $("sel").hidden = true; });
+
+  function cropCanvas(a, b) {
+    var img = $("pg"), nw = img.naturalWidth, nh = img.naturalHeight;
+    var sx = Math.round(Math.min(a.x, b.x) / 100 * nw), sy = Math.round(Math.min(a.y, b.y) / 100 * nh);
+    var sw = Math.max(8, Math.round(Math.abs(a.x - b.x) / 100 * nw)), sh = Math.max(8, Math.round(Math.abs(a.y - b.y) / 100 * nh));
+    var k = Math.max(sw, sh) < 500 ? 2 : 1, pad = 12;
+    var c = document.createElement("canvas");
+    c.width = sw * k + pad * 2; c.height = sh * k + pad * 2;
+    var ctx = c.getContext("2d");
+    ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, c.width, c.height);
+    ctx.drawImage(img, sx, sy, sw, sh, pad, pad, sw * k, sh * k);
+    var d = ctx.getImageData(0, 0, c.width, c.height), px = d.data;
+    for (var i = 0; i < px.length; i += 4) {
+      var g = 0.299 * px[i] + 0.587 * px[i + 1] + 0.114 * px[i + 2];
+      g = Math.max(0, Math.min(255, (g - 128) * 1.3 + 128));
+      px[i] = px[i + 1] = px[i + 2] = g;
+    }
+    ctx.putImageData(d, 0, 0);
+    return c;
+  }
+  var workers = {};
+  function getWorker(lang, psm) {
+    if (workers[lang]) return workers[lang];
+    workers[lang] = Tesseract.createWorker(lang, 1, {
+      logger: function (m) {
+        if (m.status === "recognizing text") say("Leyendo texto… " + Math.round(m.progress * 100) + "%", true);
+        else if (m.status) say("Preparando el modelo de japonés (solo la primera vez)…", true);
+      }
+    }).then(function (w) {
+      return w.setParameters({ tessedit_pageseg_mode: psm, preserve_interword_spaces: "0" }).then(function () { return w; });
+    }).catch(function (err) { delete workers[lang]; throw err; });
+    return workers[lang];
+  }
+  function clean(t) { return (t || "").replace(/\s+/g, ""); }
+  async function runOcr(a, b) {
+    if (typeof Tesseract === "undefined") { say("No se pudo cargar el OCR. Revisa tu conexión y recarga."); $("sel").hidden = true; return; }
+    busy = true; $("ocr").disabled = true;
+    var canvas = cropCanvas(a, b), best = { text: "", conf: -1 };
+    try {
+      var tries = [["jpn_vert", "5"], ["jpn", "6"]];
+      for (var i = 0; i < tries.length; i++) {
+        var w = await getWorker(tries[i][0], tries[i][1]);
+        var r = await w.recognize(canvas);
+        var txt = clean(r.data.text);
+        if (txt && r.data.confidence > best.conf) best = { text: txt, conf: r.data.confidence };
+      }
+      newLine(best.text, (a.x + b.x) / 2, (a.y + b.y) / 2);
+      say(best.text ? "Listo. Revisa y corrige el japonés." : "No se encontró texto. Prueba con una selección más ajustada.");
+    } catch (err) {
+      say("Falló el OCR. Revisa tu conexión e inténtalo de nuevo.");
+    }
+    $("sel").hidden = true; busy = false; $("ocr").disabled = false;
+  }
+
+  /* ---------- segmentación y diccionario ---------- */
+  var tokPromise = null, tokCache = {}, tokTimers = {}, dictCache = {};
+  function getTokenizer() {
+    if (tokPromise) return tokPromise;
+    tokPromise = new Promise(function (res, rej) {
+      if (typeof kuromoji === "undefined") { rej(new Error("kuromoji")); return; }
+      kuromoji.builder({ dicPath: DICT_PATH }).build(function (err, t) { if (err) { tokPromise = null; rej(err); } else res(t); });
+    });
+    return tokPromise;
+  }
+  function kata2hira(s) { return (s || "").replace(/[ァ-ヶ]/g, function (c) { return String.fromCharCode(c.charCodeAt(0) - 0x60); }); }
+  function hasKanji(s) { return /[一-龯]/.test(s); }
+  function scheduleToks(id, delay) {
+    clearTimeout(tokTimers[id]);
+    tokTimers[id] = setTimeout(function () { renderToks(id); }, delay == null ? 500 : delay);
+  }
+  function cardOf(id) { return document.querySelector('.line[data-id="' + id + '"]'); }
+  function lineById(id) { for (var i = 0; i < S.lines.length; i++) if (S.lines[i].id === id) return S.lines[i]; return null; }
+  async function renderToks(id) {
+    var l = lineById(id), card = cardOf(id);
+    if (!l || !card) return;
+    var box = card.querySelector(".toks");
+    if (!l.jp.trim()) { box.innerHTML = ""; tokCache[id] = []; return; }
+    try {
+      if (!tokPromise) say("Cargando segmentador de japonés (solo la primera vez)…", true);
+      var t = await getTokenizer();
+      say("");
+      var toks = t.tokenize(l.jp).filter(function (k) { return k.pos !== "記号"; });
+      tokCache[id] = toks;
+      var cur = cardOf(id); if (!cur) return;
+      cur.querySelector(".toks").innerHTML = toks.map(function (k, i) {
+        var rd = hasKanji(k.surface_form) && k.reading ? kata2hira(k.reading) : "";
+        var dim = (k.pos === "助詞" || k.pos === "助動詞") ? " dim" : "";
+        return '<button type="button" class="tok' + dim + '" data-i="' + i + '">' + esc(k.surface_form) + (rd ? '<small>' + esc(rd) + '</small>' : '') + '</button>';
+      }).join("");
+    } catch (err) { say("No se pudo cargar el segmentador. Revisa tu conexión."); }
+  }
+  async function lookup(word) {
+    if (dictCache[word]) return dictCache[word];
+    var r = await fetch("https://jotoba.de/api/search/words", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ query: word, language: "Spanish", no_english: false })
+    });
+    if (!r.ok) throw new Error("http " + r.status);
+    var d = await r.json();
+    dictCache[word] = d; return d;
+  }
+  function glossOf(g) { return typeof g === "string" ? g : (g && (g.gloss || g.text)) || ""; }
+  function renderDict(box, word, d) {
+    var words = (d && d.words || []).slice(0, 3);
+    if (!words.length) { box.innerHTML = '<span>Sin resultados para <b class="jp">' + esc(word) + '</b>.</span>'; return; }
+    box.innerHTML = words.map(function (w) {
+      var rd = w.reading || {}, head = rd.kanji || rd.kana || word, kana = rd.kanji ? rd.kana : "";
+      var senses = w.senses || [];
+      var es = senses.filter(function (s) { return /span/i.test(s.language || ""); });
+      var use = (es.length ? es : senses).slice(0, 4);
+      return '<div class="dword"><b>' + esc(head) + '</b>' + (kana ? '<span class="rd">' + esc(kana) + '</span>' : '') +
+        (es.length ? '' : ' <span class="badge">EN</span>') +
+        '<ul>' + use.map(function (s) { return '<li>' + esc((s.glosses || []).map(glossOf).filter(Boolean).slice(0, 5).join("; ")) + '</li>'; }).join("") + '</ul></div>';
+    }).join("") + '<div class="row"><button type="button" class="toglos">Pasar al glosario</button></div>';
+    box.setAttribute("data-word", word);
+  }
+
+  /* ---------- líneas ---------- */
+  function matches(l) { return S.glos.filter(function (g) { return g.jp && l.jp.indexOf(g.jp) !== -1; }); }
+  function chipsHtml(l) {
+    return matches(l).map(function (g) {
+      return '<button type="button" class="chip" data-ins="' + esc(g.es) + '"><span class="j">' + esc(g.jp) + '</span>→ ' + esc(g.es) + '</button>';
+    }).join("");
+  }
+  function renderLines() {
+    var box = $("lines");
+    box.innerHTML = S.lines.map(function (l, i) {
+      return '<article class="line" data-id="' + l.id + '">' +
+        '<div class="line-head"><span class="num">' + (i + 1) + '</span>' + (l.ex ? '<span class="badge">Ejemplo</span>' : '') +
+        '<span class="sp"></span><button type="button" class="ghost del">Quitar</button></div>' +
+        '<label class="cap" for="jp-' + l.id + '">Japonés</label>' +
+        '<textarea class="jp" id="jp-' + l.id + '" lang="ja" rows="2" placeholder="Texto de la burbuja">' + esc(l.jp) + '</textarea>' +
+        '<div class="toks"></div><div class="dict" hidden></div>' +
+        '<div class="tools"><button type="button" class="draftbtn">Borrador</button>' +
+        '<a class="lnk jisho" target="_blank" rel="noopener" href="https://jisho.org/">Jisho</a>' +
+        '<a class="lnk deepl" target="_blank" rel="noopener" href="https://www.deepl.com/translator">DeepL</a></div>' +
+        '<div class="draft" hidden></div>' +
+        '<div class="chips">' + chipsHtml(l) + '</div>' +
+        '<label class="cap" for="es-' + l.id + '">Español latino</label>' +
+        '<textarea class="es" id="es-' + l.id + '" rows="2" placeholder="Tu traducción">' + esc(l.es) + '</textarea></article>';
+    }).join("");
+    if (!S.lines.length) box.innerHTML = '<p class="hint">Aún no hay líneas. Agrega una, marca una burbuja o usa “Leer texto”.</p>';
+    S.lines.forEach(function (l) { if (l.jp.trim()) scheduleToks(l.id, 0); });
+  }
+  function findLine(el) { var a = el.closest(".line"); return a ? lineById(a.getAttribute("data-id")) : null; }
+  $("lines").addEventListener("input", function (e) {
+    var l = findLine(e.target); if (!l) return;
+    var card = e.target.closest(".line");
+    if (e.target.classList.contains("jp")) {
+      l.jp = e.target.value;
+      card.querySelector(".chips").innerHTML = chipsHtml(l);
+      card.querySelector(".dict").hidden = true;
+      scheduleToks(l.id);
+    } else if (e.target.classList.contains("es")) { l.es = e.target.value; }
+    if (l.ex) { l.ex = false; var b = card.querySelector(".badge"); if (b) b.remove(); }
+    save(); renderOut();
+  });
+  $("lines").addEventListener("click", async function (e) {
+    var t = e.target, l = findLine(t); if (!l) return;
+    var card = t.closest(".line");
+
+    if (t.classList.contains("del")) {
+      S.lines = S.lines.filter(function (x) { return x !== l; });
+      save(); renderLines(); renderPins(); renderOut(); return;
+    }
+    var chip = t.closest(".chip");
+    if (chip) {
+      var ta = card.querySelector(".es"), ins = chip.getAttribute("data-ins");
+      var s = ta.selectionStart == null ? ta.value.length : ta.selectionStart, en = ta.selectionEnd == null ? s : ta.selectionEnd;
+      ta.value = ta.value.slice(0, s) + ins + ta.value.slice(en);
+      var pos = s + ins.length; ta.focus(); ta.setSelectionRange(pos, pos);
+      l.es = ta.value; l.ex = false; save(); renderOut(); return;
+    }
+    var tok = t.closest(".tok");
+    if (tok) {
+      var k = (tokCache[l.id] || [])[+tok.getAttribute("data-i")]; if (!k) return;
+      var word = (k.basic_form && k.basic_form !== "*") ? k.basic_form : k.surface_form;
+      Array.prototype.forEach.call(card.querySelectorAll(".tok"), function (x) { x.classList.toggle("act", x === tok); });
+      var box = card.querySelector(".dict"); box.hidden = false; box.textContent = "Buscando…";
+      try { renderDict(box, word, await lookup(word)); }
+      catch (err) {
+        box.innerHTML = 'No se pudo consultar el diccionario. <a class="lnk" target="_blank" rel="noopener" href="https://jisho.org/search/' + encodeURIComponent(word) + '">Abrir en Jisho</a>';
+      }
+      return;
+    }
+    if (t.classList.contains("toglos")) {
+      $("gj").value = card.querySelector(".dict").getAttribute("data-word") || "";
+      $("ge").focus(); $("gform").scrollIntoView({ block: "center" }); return;
+    }
+    if (t.classList.contains("draftbtn")) {
+      var jp = l.jp.trim(), dr = card.querySelector(".draft");
+      if (!jp) { say("Escribe o lee el japonés primero."); return; }
+      if (new TextEncoder().encode(jp).length > 480) { say("Texto muy largo para el borrador. Usa DeepL."); return; }
+      dr.hidden = false; dr.textContent = "Traduciendo…";
+      try {
+        var r = await fetch("https://api.mymemory.translated.net/get?q=" + encodeURIComponent(jp) + "&langpair=ja|es");
+        var d = await r.json();
+        var tx = d && d.responseData && d.responseData.translatedText;
+        if (!tx || /MYMEMORY WARNING/i.test(tx)) throw new Error("limit");
+        dr.innerHTML = '<div>' + esc(tx) + '</div><div class="hint">Borrador automático. Suele fallar con tono y contexto, revísalo.</div><div class="row"><button type="button" class="usedraft" data-t="' + esc(tx) + '">Usar como base</button></div>';
+      } catch (err) { dr.textContent = "No se pudo obtener el borrador (límite diario o sin conexión). Prueba DeepL."; }
+      return;
+    }
+    if (t.classList.contains("usedraft")) {
+      card.querySelector(".es").value = t.getAttribute("data-t");
+      l.es = t.getAttribute("data-t"); l.ex = false; save(); renderOut(); return;
+    }
+    var a = t.closest("a.lnk");
+    if (a && a.classList.contains("jisho") || a && a.classList.contains("deepl")) {
+      var jpEl = card.querySelector(".jp");
+      var sel = jpEl.value.slice(jpEl.selectionStart || 0, jpEl.selectionEnd || 0).trim();
+      var full = jpEl.value.trim();
+      if (!full) { e.preventDefault(); say("Escribe o lee el japonés primero."); return; }
+      if (a.classList.contains("jisho")) a.href = "https://jisho.org/search/" + encodeURIComponent(sel || full);
+      else a.href = "https://www.deepl.com/translator#ja/es-419/" + encodeURIComponent(full);
+    }
+  });
+  $("add").addEventListener("click", function () { newLine("", null, null); });
+
+  /* ---------- glosario ---------- */
+  function renderGlos() {
+    var g = $("glos");
+    if (!S.glos.length) { g.innerHTML = '<p class="hint">Sin términos todavía.</p>'; return; }
+    g.innerHTML = S.glos.map(function (x) {
+      return '<div class="gitem" data-id="' + x.id + '"><span class="j">' + esc(x.jp) + '</span><span class="e">' + esc(x.es) +
+        (x.ex ? ' <span class="badge">Ejemplo</span>' : '') + '</span><button type="button" class="ghost gdel">Quitar</button></div>';
+    }).join("");
+  }
+  $("glos").addEventListener("click", function (e) {
+    if (!e.target.classList.contains("gdel")) return;
+    var id = e.target.closest(".gitem").getAttribute("data-id");
+    S.glos = S.glos.filter(function (x) { return x.id !== id; });
+    save(); renderGlos(); renderLines();
+  });
+  $("gform").addEventListener("submit", function (e) {
+    e.preventDefault();
+    var j = $("gj").value.trim(), s = $("ge").value.trim();
+    if (!j || !s) { say("Completa el término en japonés y su traducción."); return; }
+    S.glos.push({ id: uid(), jp: j, es: s, ex: false });
+    $("gj").value = ""; $("ge").value = "";
+    save(); renderGlos(); renderLines();
+  });
+
+  /* ---------- resultado ---------- */
+  function renderOut() { $("out").value = S.lines.map(function (l, i) { return (i + 1) + ". " + (l.es || ""); }).join("\n"); }
+  $("copy").addEventListener("click", function () {
+    var out = $("out");
+    function fallback() { out.focus(); out.select(); say("Texto seleccionado. Cópialo con el menú del teléfono."); }
+    try { navigator.clipboard.writeText(out.value).then(function () { say("Copiado."); }, fallback); } catch (err) { fallback(); }
+  });
+
+  renderLines(); renderGlos(); renderOut(); renderPins();
+})();
+</script>
+</body>
+</html>
